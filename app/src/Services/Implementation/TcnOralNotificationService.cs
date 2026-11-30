@@ -1,7 +1,6 @@
 using AWS.Lambda.Powertools.Logging;
 using Microsoft.Extensions.Configuration;
 using Models.Event;
-using Services.Mappers;
 using ServiceClients.Navitus.IntegrationPriorAuth;
 using ServiceClients.Navitus;
 using ServiceClients.Navitus.MedicationHistory;
@@ -96,7 +95,6 @@ public class TcnOralNotificationService : ITcnOralNotificationService
             string.IsNullOrWhiteSpace(workPhone))
         {
             Logger.LogWarning($"--- No phone number resolved for EpisodeId: {@event.EpisodeNumber}, Source: {@event.EpisodeSourceType}, skipping TCN call ---");
-            await SendNoPhoneNotificationAsync(@event, cancellationToken);
             return;
         }
 
@@ -134,42 +132,6 @@ public class TcnOralNotificationService : ITcnOralNotificationService
         }, cancellationToken);
 
         Logger.LogInformation($"--- Created TCN call detail for EpisodeId: {@event.EpisodeNumber} ---");
-    }
-
-    /// <summary>
-    /// Notifies the PA team that no TCN call was attempted so they can do manual outreach.
-    /// Exceptions propagate so the SQS message is retried; nothing has been scheduled at this point.
-    /// </summary>
-    private async Task SendNoPhoneNotificationAsync(TcnInformationEvent @event, CancellationToken cancellationToken)
-    {
-        var distributionList = _configuration.GetValue<string>("TcnFailureNotificationDistributionList")
-            ?? throw new InvalidOperationException("Missing required configuration: TcnFailureNotificationDistributionList");
-
-        var toAddresses = distributionList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-        var outboundEmailReceivedEvent = new OutboundEmailReceived
-        {
-            NavitusEpisodeId = @event.EpisodeNumber,
-            ExternalEpisodeId = @event.ExternalEpisodeId ?? string.Empty,
-            Subject = "Oral Notification Not Attempted - No Phone Number",
-            HtmlBody = TcnNotificationEmailBuilder.Build(
-                TcnNotificationEmailBuilder.NoPhoneNumberIntro,
-                ["Banjo Case ID", "Call Tracking ID", "Member Name"],
-                [
-                    @event.ExternalEpisodeId ?? "N/A",
-                    @event.EpisodeNumber.ToString(),
-                    $"{@event.MemberFirstName} {@event.MemberLastName}"
-                ]),
-            Sensitivity = 0,
-            ToEmailaddress = toAddresses,
-            CcEmailaddress = Array.Empty<string>(),
-            BccEmailaddress = Array.Empty<string>(),
-            DocumentId = Enumerable.Empty<string>()
-        };
-
-        await _umServiceClient.Episode_CreateEmailMetadataAsync(outboundEmailReceivedEvent.MapToCreateEmailMetadataRequest(), cancellationToken);
-
-        Logger.LogInformation("--- Sent no-phone-number notification email for EpisodeId: {EpisodeNumber} ---", @event.EpisodeNumber);
     }
 
     /// <summary>

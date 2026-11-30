@@ -10,6 +10,6 @@ namespace Services.Interface
         /// </summary>
         /// <param name="event">The RTPB transaction to store.</param>
         /// <returns>The S3 object key the event was written to.</returns>
-        Task<string> StoreRtpbTransactionAsync(RtpbReceiveEvent @event);
+        Task<string> StoreRtpbTransactionAsync(CloudEvent<RtpbReceiveEvent> @event);
     }
 }

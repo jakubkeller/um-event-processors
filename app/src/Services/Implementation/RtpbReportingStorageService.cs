@@ -21,25 +21,35 @@ namespace Services.Implementation
         private readonly IAmazonS3 _s3Client;
         private readonly string _bucketName;
 
-        private readonly JsonSerializerOptions _jsonSerializerOptions =
-            new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+        private readonly JsonSerializerOptions _jsonSerializerOptions = new(
+            JsonSerializerDefaults.Web
+        )
+        {
+            Converters = { new JsonStringEnumConverter() },
+        };
 
         public RtpbReportingStorageService(IAmazonS3 s3Client, IConfiguration configuration)
         {
             _s3Client = s3Client;
-            _bucketName =
-                configuration.GetValue<string>(ReportingBucketConfigKey)
-                ?? throw new Exception($"Missing required configuration value {ReportingBucketConfigKey}");
+            _bucketName = configuration.GetValue<string>(ReportingBucketConfigKey)
+                ?? throw new Exception(
+                    $"Missing required configuration value {ReportingBucketConfigKey}"
+                );
         }
 
-        public async Task<string> StoreRtpbTransactionAsync(RtpbReceiveEvent @event)
+        public async Task<string> StoreRtpbTransactionAsync(CloudEvent<RtpbReceiveEvent> @event)
         {
-            Logger.LogInformation("--- RtpbReportingStorageService.StoreRtpbTransactionAsync Start ---");
+            Logger.LogInformation(
+                "--- RtpbReportingStorageService.StoreRtpbTransactionAsync Start ---"
+            );
 
-            if (string.IsNullOrWhiteSpace(@event.RequestMessageId))
-                throw new ArgumentException("RtpbReceiveEvent.RequestMessageId is required to build the S3 object key.", nameof(@event));
+            if (string.IsNullOrWhiteSpace(@event.NavitusCorrelationId))
+                throw new ArgumentException(
+                    "CloudEvent.NavitusCorrelationId is required to build the S3 object key.",
+                    nameof(@event)
+                );
 
-            var objectKey = BuildObjectKey(@event.RequestMessageId);
+            var objectKey = BuildObjectKey(@event.NavitusCorrelationId);
             var body = JsonSerializer.Serialize(@event, _jsonSerializerOptions);
 
             var request = new PutObjectRequest
@@ -52,7 +62,9 @@ namespace Services.Implementation
 
             await _s3Client.PutObjectAsync(request);
 
-            Logger.LogInformation($"--- Stored RTPB transaction {@event.RequestMessageId} at s3://{_bucketName}/{objectKey} ---");
+            Logger.LogInformation(
+                $"--- Stored RTPB transaction {@event.NavitusCorrelationId} at s3://{_bucketName}/{objectKey} ---"
+            );
 
             return objectKey;
         }

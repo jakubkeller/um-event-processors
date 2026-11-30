@@ -21,7 +21,8 @@ if [ -n "${LOCAL_APP_ROOT}" ]; then
 fi
 
 function deploy_stack() {
-    cdk deploy "$stack_prefix-$1" --app $cdk_out_path --ci --require-approval never
+    cdk deploy "$stack_prefix-$1" --app $cdk_out_path --ci --require-approval never \
+        --asset-parallelism=false
 }
 
 declare -a stacks=($API_VERSION-EventProcessorInfraStack)

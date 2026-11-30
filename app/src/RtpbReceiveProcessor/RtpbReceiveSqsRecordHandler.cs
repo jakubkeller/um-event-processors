@@ -19,26 +19,14 @@ namespace RtpbReceiveProcessor
         {
             Logger.LogInformation($"Processing record message: {record.MessageId}");
 
-            var @event =
-                JsonSerializer.Deserialize<CloudWatchEvent<JsonElement>>(record.Body, _jsonSerializerOptions)
+            var eventBridgeEvent =
+                JsonSerializer.Deserialize<CloudWatchEvent<CloudEvent<RtpbReceiveEvent>>>(record.Body, _jsonSerializerOptions)
                 ?? throw new Exception("Invalid RTPB Receive Event");
+            var @event = eventBridgeEvent.Detail ?? throw new Exception("RTPB Receive Event detail is null");
 
-            Logger.LogInformation($"rtpbEvent.DetailType {@event.DetailType}");
+            Logger.LogInformation($"Processing RtpbReceiveEvent for NavitusCorrelationId {@event.NavitusCorrelationId}");
 
-            switch (@event.DetailType)
-            {
-                case nameof(RtpbReceiveEvent):
-                    var rtpbReceiveEvent =
-                        @event.Detail.Deserialize<RtpbReceiveEvent>(_jsonSerializerOptions)
-                        ?? throw new Exception("Unable to deserialize event into RtpbReceiveEvent");
-
-                    Logger.LogInformation($"Processing RtpbReceiveEvent for RequestMessageId {rtpbReceiveEvent.RequestMessageId}");
-
-                    await _rtpbReportingStorageService.StoreRtpbTransactionAsync(rtpbReceiveEvent);
-                    break;
-                default:
-                    throw new NotImplementedException($"Event detail-type {@event.DetailType} not implemented");
-            }
+            await _rtpbReportingStorageService.StoreRtpbTransactionAsync(@event);
 
             return RecordHandlerResult.None;
         }

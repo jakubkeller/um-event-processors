@@ -57,12 +57,12 @@ namespace UnitTests.Services
         public async Task StoreRtpbTransactionAsync_ValidEvent_ReturnsKeyContainingMessageId()
         {
             var service = new RtpbReportingStorageService(_s3Client, _configuration);
-            var requestMessageId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-            var @event = BuildEvent(requestMessageId);
+            var correlationId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+            var @event = BuildEvent(correlationId);
 
             var key = await service.StoreRtpbTransactionAsync(@event);
 
-            key.Should().EndWith($"/{requestMessageId}.json");
+            key.Should().EndWith($"/{correlationId}.json");
         }
 
         [Fact]
@@ -103,14 +103,14 @@ namespace UnitTests.Services
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public async Task StoreRtpbTransactionAsync_EmptyOrNullMessageId_ThrowsArgumentException(string? requestMessageId)
+        public async Task StoreRtpbTransactionAsync_EmptyOrNullCorrelationId_ThrowsArgumentException(string? correlationId)
         {
             var service = new RtpbReportingStorageService(_s3Client, _configuration);
-            var @event = BuildEvent(requestMessageId!);
+            var @event = BuildEvent(correlationId!);
 
             var act = async () => await service.StoreRtpbTransactionAsync(@event);
 
-            await act.Should().ThrowAsync<ArgumentException>().WithMessage("*RequestMessageId*");
+            await act.Should().ThrowAsync<ArgumentException>().WithMessage("*NavitusCorrelationId*");
         }
 
         [Fact]
@@ -126,15 +126,22 @@ namespace UnitTests.Services
             await act.Should().ThrowAsync<AmazonS3Exception>();
         }
 
-        private static RtpbReceiveEvent BuildEvent(string requestMessageId, string requestXml = "<req/>", string responseXml = "<res/>") =>
+        private static CloudEvent<RtpbReceiveEvent> BuildEvent(string correlationId, string requestXml = "<req/>", string responseXml = "<res/>") =>
             new()
             {
-                RequestMessageId = requestMessageId,
-                RequestXml = requestXml,
-                ResponseXml = responseXml,
-                RequestTimestamp = DateTimeOffset.UtcNow,
-                ResponseTimestamp = DateTimeOffset.UtcNow,
-                Vendor = "TestVendor",
+                Id = Guid.NewGuid().ToString(),
+                Source = "test",
+                Type = "test.rtpb.receive",
+                Time = DateTimeOffset.UtcNow,
+                NavitusCorrelationId = correlationId,
+                Data = new RtpbReceiveEvent
+                {
+                    RequestXml = requestXml,
+                    ResponseXml = responseXml,
+                    RequestTimestamp = DateTimeOffset.UtcNow,
+                    ResponseTimestamp = DateTimeOffset.UtcNow,
+                    Vendor = "TestVendor",
+                },
             };
     }
 }

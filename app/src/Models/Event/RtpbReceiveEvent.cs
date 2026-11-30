@@ -22,5 +22,7 @@ namespace Models.Event
         public string RequestXml { get; set; } = default!;
 
         public string ResponseXml { get; set; } = default!;
+        
+        public string? MemberEligibility { get; set; }
     }
 }

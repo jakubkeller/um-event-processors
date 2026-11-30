@@ -231,6 +231,46 @@ public class TcnPollingServiceTests
     }
 
     [Fact]
+    public async Task PollPendingCallDetailsAsync_WithFailureResult_EmailBodyKeepsSystemErrorWording()
+    {
+        // Arrange
+        var distributionListSection = Substitute.For<IConfigurationSection>();
+        distributionListSection.Value.Returns("pa-team@navitus.com");
+        _configuration.GetSection("TcnFailureNotificationDistributionList").Returns(distributionListSection);
+
+        _umServiceClient.GetPendingCallDetailsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ApiResponse<GetPendingTcnCallDetailsResponse>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new GetPendingTcnCallDetailsResponse { PendingCallDetails = new List<PendingTcnCallDetail> { new() { TcnTaskSid = "task-wording", EpisodeNumber = 100020 } } })));
+
+        _integrationPriorAuthServiceClient.GetFtpReportAsync("task-wording", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new IntegrationPriorAuth.ApiResponse<IntegrationPriorAuth.FtpReportResult>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new IntegrationPriorAuth.FtpReportResult
+                {
+                    CallResults = new List<IntegrationPriorAuth.FtpCallResult>
+                    {
+                        new() { EpisodeNumber = "100020", ShortResult = "No Answer", LastAttemptedAt = DateTimeOffset.UtcNow }
+                    }
+                })));
+
+        _umServiceClient.Episode_CreateEmailMetadataAsync(Arg.Any<CreateEmailMetadataRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ApiResponse(200, new Dictionary<string, IEnumerable<string>>())));
+
+        // Act
+        await _tcnPollingService.PollPendingCallDetailsAsync(10, CancellationToken.None);
+
+        // Assert - regression guard: shared email body builder must not change the polling wording
+        await _umServiceClient.Received(1).Episode_CreateEmailMetadataAsync(
+            Arg.Is<CreateEmailMetadataRequest>(r =>
+                r.HtmlBody.Contains("The following case had an unsuccessful oral notification:") &&
+                r.HtmlBody.Contains("Phone call attempt date/time")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task PollPendingCallDetailsAsync_WithMultipleFailures_ShouldSendSeparateEmailPerEpisode()
     {
         // Arrange

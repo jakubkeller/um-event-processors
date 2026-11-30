@@ -162,39 +162,15 @@ public class TcnPollingService : ITcnPollingService
     {
         var completedAt = callResult.LastAttemptedAt?.ToLocalTime().ToString("M/d/yyyy h:mm:ss tt") ?? "N/A";
 
-        return $@"
-<!DOCTYPE html>
-<html>
-<head>
-    <style>
-        body {{ font-family: Arial, sans-serif; }}
-        .content {{ padding: 20px; }}
-        table {{ border-collapse: collapse; width: 100%; }}
-        th, td {{ border: 1px solid #ddd; padding: 8px; text-align: left; }}
-        th {{ background-color: #f2f2f2; }}
-    </style>
-</head>
-<body>
-    <div class='content'>
-        <p>The following case had an unsuccessful oral notification:</p>
-
-        <table>
-            <tr>
-                <th>Banjo Case ID</th>
-                <th>Call Tracking ID</th>
-                <th>Member Name</th>
-                <th>Phone call attempt date/time</th>
-            </tr>
-            <tr>
-                <td>{callResult.BanjoCaseId ?? "N/A"}</td>
-                <td>{episodeNumber}</td>
-                <td>{callResult.MemberFirstName} {callResult.MemberLastName}</td>
-                <td>{completedAt}</td>
-            </tr>
-        </table>
-    </div>
-</body>
-</html>";
+        return TcnNotificationEmailBuilder.Build(
+            TcnNotificationEmailBuilder.UnsuccessfulNotificationIntro,
+            ["Banjo Case ID", "Call Tracking ID", "Member Name", "Phone call attempt date/time"],
+            [
+                callResult.BanjoCaseId ?? "N/A",
+                episodeNumber.ToString(),
+                $"{callResult.MemberFirstName} {callResult.MemberLastName}",
+                completedAt
+            ]);
     }
 
     private static bool IsFailureResult(string result)

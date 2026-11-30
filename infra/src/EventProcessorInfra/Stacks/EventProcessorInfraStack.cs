@@ -456,6 +456,7 @@ public class EventProcessorInfraStack : BaseStack
                     { "MedicationHistory__MsAuthEnv", infraConfig.MedicationHistoryMsAuthEnv },
                     { "SECRET_NAME_RXHISTORY_ENTRA", infraConfig.RxHistoryEntraCredentialsSecretName ?? string.Empty },
                     { "NavitusCaCertSecretName", infraConfig.NavitusCaCertSecretName ?? string.Empty },
+                    { "TcnFailureNotificationDistributionList", infraConfig.TcnFailureNotificationDistributionList },
                 },
                 SecretsToGrantRead = new[] { infraConfig.RxHistoryEntraCredentialsSecretName, infraConfig.NavitusCaCertSecretName }
                     .OfType<string>()

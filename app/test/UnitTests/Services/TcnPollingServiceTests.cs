@@ -330,6 +330,94 @@ public class TcnPollingServiceTests
             Arg.Any<CancellationToken>());
     }
 
+    [Theory]
+    [InlineData("Busy")]
+    [InlineData("No Answer")]
+    [InlineData("Invalid Unknown NPA-NXX")]
+    [InlineData("Machine Hangup")]
+    [InlineData("Some New TCN Result")]
+    public async Task PollPendingCallDetailsAsync_WithUnlistedOrKnownFailureResult_ShouldSendFailureNotification(string result)
+    {
+        var distributionListSection = Substitute.For<IConfigurationSection>();
+        distributionListSection.Value.Returns("pa-team@navitus.com");
+        _configuration.GetSection("TcnFailureNotificationDistributionList").Returns(distributionListSection);
+
+        var pendingDetails = new List<PendingTcnCallDetail>
+        {
+            new() { TcnTaskSid = "task-unlisted", EpisodeNumber = 200001 }
+        };
+
+        _umServiceClient.GetPendingCallDetailsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ApiResponse<GetPendingTcnCallDetailsResponse>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new GetPendingTcnCallDetailsResponse { PendingCallDetails = pendingDetails }
+            )));
+
+        _integrationPriorAuthServiceClient.GetFtpReportAsync("task-unlisted", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new IntegrationPriorAuth.ApiResponse<IntegrationPriorAuth.FtpReportResult>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new IntegrationPriorAuth.FtpReportResult
+                {
+                    CallResults = new List<IntegrationPriorAuth.FtpCallResult>
+                    {
+                        new() { EpisodeNumber = "200001", ShortResult = result, LastAttemptedAt = DateTimeOffset.UtcNow, DurationSeconds = 0 }
+                    }
+                })));
+
+        _umServiceClient.Episode_CreateEmailMetadataAsync(Arg.Any<CreateEmailMetadataRequest>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ApiResponse(200, new Dictionary<string, IEnumerable<string>>())));
+
+        // Act
+        await _tcnPollingService.PollPendingCallDetailsAsync(10, CancellationToken.None);
+
+        // Assert
+        await _umServiceClient.Received(1).CreateEpisodeNoteAsync(
+            Arg.Is<CreateEpisodeNoteRequest>(r => r.SubjectLine == "TCN Call Failure" && r.Text.Contains("FAILURE - PA team notified.")),
+            Arg.Any<CancellationToken>());
+        await _umServiceClient.Received(1).Episode_CreateEmailMetadataAsync(
+            Arg.Is<CreateEmailMetadataRequest>(r => r.NavitusEpisodeId == 200001 && r.Subject == "Unsuccessful Oral Notification"),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task PollPendingCallDetailsAsync_WithMachineDeliveredResult_ShouldNotSendFailureNotification()
+    {
+        var pendingDetails = new List<PendingTcnCallDetail>
+        {
+            new() { TcnTaskSid = "task-machine-delivered", EpisodeNumber = 200002 }
+        };
+
+        _umServiceClient.GetPendingCallDetailsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new ApiResponse<GetPendingTcnCallDetailsResponse>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new GetPendingTcnCallDetailsResponse { PendingCallDetails = pendingDetails }
+            )));
+
+        _integrationPriorAuthServiceClient.GetFtpReportAsync("task-machine-delivered", Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(new IntegrationPriorAuth.ApiResponse<IntegrationPriorAuth.FtpReportResult>(
+                200,
+                new Dictionary<string, IEnumerable<string>>(),
+                new IntegrationPriorAuth.FtpReportResult
+                {
+                    CallResults = new List<IntegrationPriorAuth.FtpCallResult>
+                    {
+                        new() { EpisodeNumber = "200002", ShortResult = "Machine Delivered", LastAttemptedAt = DateTimeOffset.UtcNow, DurationSeconds = 15 }
+                    }
+                })));
+
+        // Act
+        await _tcnPollingService.PollPendingCallDetailsAsync(10, CancellationToken.None);
+
+        // Assert
+        await _umServiceClient.Received(1).CreateEpisodeNoteAsync(
+            Arg.Is<CreateEpisodeNoteRequest>(r => r.SubjectLine == "TCN Call Attempt"),
+            Arg.Any<CancellationToken>());
+        await _umServiceClient.DidNotReceive().Episode_CreateEmailMetadataAsync(Arg.Any<CreateEmailMetadataRequest>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task PollPendingCallDetailsAsync_TwoContactsShareOneCampaignTaskSid_EachMatchedToOwnResult()
     {

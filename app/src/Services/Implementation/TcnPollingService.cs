@@ -173,19 +173,19 @@ public class TcnPollingService : ITcnPollingService
             ]);
     }
 
+    // TCN reports far more granular results than an exact-match failure list can keep up
+    // with (e.g. "Invalid Unknown NPA-NXX"), so unlisted results were silently treated as successes.
+    // Classify against a known-success allowlist instead and default everything else to failure.
+    private static readonly HashSet<string> KnownNonFailureResults = new()
+    {
+        "Pending",
+        "Answered",
+        "Machine Delivered",
+    };
+
     private static bool IsFailureResult(string result)
     {
-        return result switch
-        {
-            "Busy" => true,
-            "No Answer" => true,
-            "Invalid" => true,
-            "Failed" => true,
-            "Machine Hangup" => true,
-            "Machine Undeliverable" => true,
-            "Fax" => true,
-            _ => false
-        };
+        return !KnownNonFailureResults.Contains(result);
     }
 
     private static string BuildCallNoteText(long episodeNumber, FtpCallResult callResult)

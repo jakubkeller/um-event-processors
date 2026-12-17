@@ -213,7 +213,8 @@
       "RxHistoryEntraCredentialsSecretName": "RxHistory-EntraCredentials",
       "NavitusCaCertSecretName": "NavitusCaCert",
       "RtpbEventStoreReaderRoleArns": [
-        "arn:aws:iam::905418353196:role/nhs-prod-cross-account-reader"
+        "arn:aws:iam::905418353196:role/nhs-prod-cross-account-reader",
+        "arn:aws:iam::471112525231:role/nhs-develop-cross-account-reader"
       ]
     }
   ]

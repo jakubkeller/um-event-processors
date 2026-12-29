@@ -206,7 +206,7 @@
       "TcnTimezone": "America/Chicago",
       "TcnDialOrder": "first number",
       "UMEventBusArn": "arn:aws:events:us-east-2:407736563583:event-bus/umEventBus",
-      "TcnFailureNotificationDistributionList": "DL-PAMailroom@navitus.com,DL-MedDPriorAuthOpsLeadership@navitus.com,GrievanceandAppealsLeadership@navitus.com",
+      "TcnFailureNotificationDistributionList": "DL-PAMailroom@navitus.com,DL-MedDPriorAuthOpsLeadership@navitus.com,DL-GrievanceandAppealsLeadership@navitus.com",
       "MedicationHistoryBaseUrl": "https://rxhistory.api.navitus.com",
       "MedicationHistoryEntraTokenUrl": "https://navitusprod.ciamlogin.com/99877cf3-e9a2-4981-8e8e-86b6c70c9ed6/oauth2/v2.0/token",
       "MedicationHistoryMsAuthEnv": "Prod",
